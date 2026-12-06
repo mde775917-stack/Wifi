@@ -1,0 +1,340 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'mde775917@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'routerCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'status', 'routerCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['admin', 'operator', 'viewer']
+        && data.status in ['active', 'suspended']
+        && data.routerCount is number && data.routerCount >= 0 && data.routerCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRouterProfile(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'customName', 'brand', 'model', 'ipAddress',
+          'port', 'connectionMethod', 'username', 'status', 'firmwareVersion',
+          'supportedFeatures', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'customName', 'brand', 'model', 'ipAddress',
+          'port', 'connectionMethod', 'username', 'status', 'firmwareVersion',
+          'supportedFeatures', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.customName is string && data.customName.size() >= 1 && data.customName.size() <= 64
+        && data.brand in [
+          'TP-Link', 'Tenda', 'Xiaomi', 'Huawei', 'ZTE', 'D-Link', 'ASUS',
+          'Netgear', 'MikroTik', 'TOTOLINK', 'Mercusys', 'Nokia', 'FiberHome',
+          'Ubiquiti', 'OpenWrt', 'Other'
+        ]
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.ipAddress is string && data.ipAddress.size() >= 3 && data.ipAddress.size() <= 128
+        && data.port is number && data.port >= 1 && data.port <= 65535
+        && data.connectionMethod in [
+          'local_http', 'local_https', 'vendor_api', 'openwrt_ubus', 'mikrotik_rest', 'ssh', 'snmp'
+        ]
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
+        && data.status in ['connected', 'disconnected', 'error', 'unverified']
+        && data.firmwareVersion is string && data.firmwareVersion.size() >= 0 && data.firmwareVersion.size() <= 64
+        && data.supportedFeatures is list
+        && data.supportedFeatures.size() <= 16
+        && (data.supportedFeatures.size() == 0 || (data.supportedFeatures[0] is string && data.supportedFeatures[0].size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoginHistory(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'provider', 'userAgent', 'status', 'timestamp'])
+        && data.keys().hasOnly(['uid', 'displayName', 'provider', 'userAgent', 'status', 'timestamp'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 40
+        && data.userAgent is string && data.userAgent.size() >= 1 && data.userAgent.size() <= 160
+        && data.status in ['success', 'failed']
+        && data.timestamp is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['uid', 'actorName', 'action', 'target', 'category', 'severity', 'timestamp'])
+        && data.keys().hasOnly(['uid', 'actorName', 'action', 'target', 'category', 'severity', 'timestamp'])
+        && isValidId(data.uid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 100
+        && data.target is string && data.target.size() >= 1 && data.target.size() <= 100
+        && data.category in ['auth', 'router', 'wifi', 'device', 'security', 'admin', 'diagnostics']
+        && data.severity in ['info', 'warning', 'critical']
+        && data.timestamp is timestamp;
+    }
+
+    function isValidDiagnosticRun(data) {
+      return data.keys().hasAll(['uid', 'routerBrand', 'targetHost', 'protocol', 'status', 'latencyMs', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'routerBrand', 'targetHost', 'protocol', 'status', 'latencyMs', 'summary', 'createdAt'])
+        && isValidId(data.uid)
+        && data.routerBrand is string && data.routerBrand.size() >= 1 && data.routerBrand.size() <= 40
+        && data.targetHost is string && data.targetHost.size() >= 1 && data.targetHost.size() <= 128
+        && data.protocol is string && data.protocol.size() >= 1 && data.protocol.size() <= 40
+        && data.status in ['reachable', 'unreachable', 'auth_failed', 'unsupported']
+        && data.latencyMs is number && data.latencyMs >= 0 && data.latencyMs <= 60000
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'id', 'sessionTimeoutMinutes', 'enforceHttpsRouters',
+          'maxRoutersPerUser', 'auditRetentionDays', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sessionTimeoutMinutes', 'enforceHttpsRouters',
+          'maxRoutersPerUser', 'auditRetentionDays', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.sessionTimeoutMinutes is number && data.sessionTimeoutMinutes >= 5 && data.sessionTimeoutMinutes <= 1440
+        && data.enforceHttpsRouters is bool
+        && data.maxRoutersPerUser is number && data.maxRoutersPerUser >= 1 && data.maxRoutersPerUser <= 100
+        && data.auditRetentionDays is number && data.auditRetentionDays >= 7 && data.auditRetentionDays <= 365
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Users collection (operational profile + isolated PII subcollection)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == userId
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapAdmin() && incoming().role == 'admin') ||
+          (!isBootstrapAdmin() && incoming().role == 'viewer')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'displayName', 'updatedAt'])) ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'routerCount', 'updatedAt']))
+        );
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && isOwner(userId)
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming())
+          && isOwner(userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    // Admins registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Routers collection: STRICTLY owner-isolated. Admins NEVER gain access here.
+    match /routers/{routerId} {
+      allow get: if isVerifiedUser() && isValidId(routerId) && existing().ownerUid == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerUid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(routerId)
+        && isValidRouterProfile(incoming())
+        && incoming().id == routerId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(routerId)
+        && isValidRouterProfile(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customName', 'model', 'ipAddress', 'port', 'connectionMethod',
+            'username', 'status', 'firmwareVersion', 'supportedFeatures', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(routerId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Login History (immutable)
+    match /loginHistory/{entryId} {
+      allow get: if isVerifiedUser() && isValidId(entryId) && (isAdmin() || existing().uid == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidLoginHistory(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().timestamp == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Activity Logs (immutable)
+    match /activityLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId) && (isAdmin() || existing().uid == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().timestamp == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Diagnostics (immutable)
+    match /diagnostics/{diagId} {
+      allow get: if isVerifiedUser() && isValidId(diagId) && (isAdmin() || existing().uid == request.auth.uid);
+      allow list: if isVerifiedUser() && (isAdmin() || existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(diagId)
+        && isValidDiagnosticRun(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Application Settings
+    match /appSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidAppSettings(incoming())
+        && incoming().id == settingId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidAppSettings(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sessionTimeoutMinutes', 'enforceHttpsRouters',
+          'maxRoutersPerUser', 'auditRetentionDays', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

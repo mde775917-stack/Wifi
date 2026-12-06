@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user operational profile without raw PII email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "operator", "viewer"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "routerCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "status", "routerCount", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII storage for user email and security metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted registry granting application administration role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "RouterProfile": {
+      "title": "RouterProfile",
+      "description": "Non-secret user router profile. Strictly isolated to ownerUid; admins have zero automatic access.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "brand": {
+          "type": "string",
+          "enum": [
+            "TP-Link", "Tenda", "Xiaomi", "Huawei", "ZTE", "D-Link", "ASUS",
+            "Netgear", "MikroTik", "TOTOLINK", "Mercusys", "Nokia", "FiberHome",
+            "Ubiquiti", "OpenWrt", "Other"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ipAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "port": {
+          "type": "number"
+        },
+        "connectionMethod": {
+          "type": "string",
+          "enum": ["local_http", "local_https", "vendor_api", "openwrt_ubus", "mikrotik_rest", "ssh", "snmp"]
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["connected", "disconnected", "error", "unverified"]
+        },
+        "firmwareVersion": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "supportedFeatures": {
+          "type": "array",
+          "description": "Bounded list of detected router capability identifiers (max 16)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "ownerUid", "customName", "brand", "model", "ipAddress",
+        "port", "connectionMethod", "username", "status", "firmwareVersion",
+        "supportedFeatures", "createdAt", "updatedAt"
+      ]
+    },
+    "LoginHistoryEntry": {
+      "title": "LoginHistoryEntry",
+      "description": "Immutable authentication audit entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "userAgent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "failed"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "provider", "userAgent", "status", "timestamp"]
+    },
+    "ActivityLogEntry": {
+      "title": "ActivityLogEntry",
+      "description": "Immutable operational audit log without router secrets.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["auth", "router", "wifi", "device", "security", "admin", "diagnostics"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "actorName", "action", "target", "category", "severity", "timestamp"]
+    },
+    "DiagnosticRun": {
+      "title": "DiagnosticRun",
+      "description": "Immutable connection diagnostic record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routerBrand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "targetHost": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "protocol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reachable", "unreachable", "auth_failed", "unsupported"]
+        },
+        "latencyMs": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "routerBrand", "targetHost", "protocol", "status", "latencyMs", "summary", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Application-wide operational defaults managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionTimeoutMinutes": {
+          "type": "number"
+        },
+        "enforceHttpsRouters": {
+          "type": "boolean"
+        },
+        "maxRoutersPerUser": {
+          "type": "number"
+        },
+        "auditRetentionDays": {
+          "type": "number"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id", "sessionTimeoutMinutes", "enforceHttpsRouters",
+        "maxRoutersPerUser", "auditRetentionDays", "updatedBy", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Operational user profile (PII isolated into private subcollection)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII subcollection for user email."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted admin grant registry."
+    },
+    "/routers/{routerId}": {
+      "schema": { "$ref": "#/entities/RouterProfile" },
+      "description": "Owner-isolated non-secret router profiles. Zero admin access."
+    },
+    "/loginHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/LoginHistoryEntry" },
+      "description": "Immutable login history entries."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLogEntry" },
+      "description": "Immutable application and router audit logs."
+    },
+    "/diagnostics/{diagId}": {
+      "schema": { "$ref": "#/entities/DiagnosticRun" },
+      "description": "Immutable router connection diagnostic logs."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global application administration settings."
+    }
+  }
+}

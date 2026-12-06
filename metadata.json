@@ -1,0 +1,6 @@
+{
+  "name": "WiFi Control Pro",
+  "description": "One Dashboard. Multiple Routers. Smarter Network Control. Universal multi-brand router management, bandwidth analytics, security auditing, and modular adapter architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
